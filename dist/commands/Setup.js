@@ -145,13 +145,14 @@ export class Setup extends CommandBase {
         await this.verifyIgnoreFiles();
         this.log.notice('Installing js-controller and admin...');
         await this.installDependencies();
+        if (this.isJSController()) {
+            await this.installLocalAdapter();
+        }
+        await this.profileDir.exec(`${IOBROKER_COMMAND} setup first`);
         if (this.backupFile) {
             const fullPath = path.resolve(this.backupFile);
             this.log.notice(`Restoring backup from ${fullPath}`);
             await this.profileDir.execWithExistingFile(fullPath, f => `${IOBROKER_COMMAND} restore "${f}"`);
-        }
-        if (this.isJSController()) {
-            await this.installLocalAdapter();
         }
         await this.uploadAndAddAdapter('admin');
         // reconfigure admin instance (only listen to local IP address)
