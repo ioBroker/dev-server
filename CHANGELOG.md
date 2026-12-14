@@ -8,6 +8,8 @@
 
 - (GermanBluefox) Update http-proxy-middleware to 4 (uses `createProxyMiddleware` with `pathFilter` instead of the removed legacy API), source-map to 0.8 and `@iobroker/eslint-config` to 2.3.4
 - (GermanBluefox) Require Node.js >=22.15.0 (was >=22.13.0), as http-proxy-middleware 4 does
+- (GermanBluefox) Run TypeScript main files with tsx instead of `@alcalzone/esbuild-register`, as js-controller 8 does: its esbuild 0.11 could not transpile current TypeScript (e.g. `import { type X }` or `satisfies`) and did not start with npm 12. `watch` and `update` replace it (or ts-node) in existing profiles (#612)
+- (GermanBluefox) Fix TypeScript main files with `--symlinks`: the TypeScript runner was not found, as Node.js looks for it next to the adapter instead of in the profile
 - (GermanBluefox) `watch` keeps the instance of the adapter disabled: once it was enabled (e.g. with the start button in admin), js-controller started the adapter a second time, in every following `watch` run as well (#613)
 - (GermanBluefox) `watch` restarts the adapter again when its configuration is changed in admin: current admin versions send the change only to clients that subscribed to it
 
