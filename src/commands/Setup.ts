@@ -13,6 +13,7 @@ import {
     IOBROKER_COMMAND,
     OBJECTS_DB_PORT_OFFSET,
     STATES_DB_PORT_OFFSET,
+    TSX_VERSION,
 } from './CommandBase.js';
 import { escapeStringRegexp, writeJson } from './utils.js';
 
@@ -142,10 +143,10 @@ export class Setup extends CommandBase {
             delete this.dependencies['iobroker.js-controller'];
         }
 
-        // Check if the adapter uses TypeScript and add esbuild-register dependency if needed
+        // Check if the adapter uses TypeScript and add tsx to run it (as js-controller 8 does)
         const adapterPkg = await this.readPackageJson();
         if (this.isTypeScriptMain(adapterPkg.main)) {
-            this.dependencies['@alcalzone/esbuild-register'] = '^2.5.1-1';
+            this.dependencies.tsx = TSX_VERSION;
         }
 
         const pkg = {
@@ -155,7 +156,7 @@ export class Setup extends CommandBase {
             dependencies: this.dependencies,
             // npm >= 12 blocks dependency install scripts by default:
             // - js-controller needs its install script ("setup first") to create the database
-            // - esbuild (used by @alcalzone/esbuild-register for TypeScript adapters) downloads its binary
+            // - esbuild (used by tsx for TypeScript adapters) checks its binary; without this entry npm warns
             allowScripts: {
                 'iobroker.js-controller': true,
                 esbuild: true,

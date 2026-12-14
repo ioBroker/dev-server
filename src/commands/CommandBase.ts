@@ -11,6 +11,15 @@ export const IOBROKER_CLI = 'node_modules/iobroker.js-controller/iobroker.js';
 export const IOBROKER_COMMAND = `node ${IOBROKER_CLI}`;
 export const IOBROKER_CONTROLLER = 'node_modules/iobroker.js-controller/controller.js';
 
+/**
+ * TypeScript main files are run with tsx, as js-controller 8 does (`node -r tsx/cjs`), so they are transpiled the same
+ * way during development and in production. tsx is installed in the profile.
+ */
+export const TSX_VERSION = '^4.23.16';
+export const TSX_REQUIRE = '-r tsx/cjs';
+/** Packages that older versions of dev-server installed in the profile to run TypeScript main files */
+const OLD_TYPESCRIPT_RUNNERS = ['@alcalzone/esbuild-register', 'ts-node'];
+
 export const HIDDEN_ADMIN_PORT_OFFSET = 12345;
 export const HIDDEN_BROWSER_SYNC_PORT_OFFSET = 14345;
 export const STATES_DB_PORT_OFFSET = 16345;
@@ -98,6 +107,36 @@ export abstract class CommandBase {
 
     protected isTypeScriptMain(mainFile: string): boolean {
         return !!(mainFile && mainFile.endsWith('.ts'));
+    }
+
+    /**
+     * Make sure that tsx is installed in the profile if the adapter has a TypeScript main file.
+     *
+     * Profiles created by older versions of dev-server contain `@alcalzone/esbuild-register` (0.9) or `ts-node` (0.8)
+     * instead; they are replaced by tsx.
+     */
+    protected async ensureTypeScriptRunner(): Promise<void> {
+        const adapterPkg = await this.readPackageJson();
+        if (!this.isTypeScriptMain(adapterPkg.main)) {
+            return;
+        }
+
+        const profilePkg = await this.profileDir.readJson('package.json');
+        profilePkg.dependencies ??= {};
+        if (profilePkg.dependencies.tsx) {
+            return;
+        }
+
+        const oldRunners = OLD_TYPESCRIPT_RUNNERS.filter(name => profilePkg.dependencies[name]);
+        this.log.notice(
+            `Installing tsx to run the TypeScript adapter${oldRunners.length ? ` (replaces ${oldRunners.join(', ')})` : ''}`,
+        );
+        for (const name of oldRunners) {
+            delete profilePkg.dependencies[name];
+        }
+        profilePkg.dependencies.tsx = TSX_VERSION;
+        await this.profileDir.writeJson('package.json', profilePkg);
+        await this.profileDir.exec('npm install --loglevel error');
     }
 
     protected async installLocalAdapter(doInstall = true): Promise<void> {

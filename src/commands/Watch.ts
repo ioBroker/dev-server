@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import nodemon from 'nodemon';
 import type { DevServer } from '../DevServer.js';
+import { TSX_REQUIRE } from './CommandBase.js';
 import { RunCommandBase } from './RunCommandBase.js';
 import { delay, killProcessTreeSync } from './utils.js';
 
@@ -50,6 +51,10 @@ export class Watch extends RunCommandBase {
 
         const isTypeScriptMain = this.isTypeScriptMain(pkg.main);
         const mainFileSuffix = pkg.main.split('.').pop();
+        if (isTypeScriptMain) {
+            // profiles of older versions of dev-server have another package to run TypeScript
+            await this.ensureTypeScriptRunner();
+        }
 
         // start sync
         const adapterRunDir = path.join('node_modules', `iobroker.${this.adapterName}`);
@@ -64,7 +69,7 @@ export class Watch extends RunCommandBase {
             await delay(3000);
             await this.startNodemon(adapterRunDir, pkg.main);
         } else {
-            const runner = isTypeScriptMain ? 'node -r @alcalzone/esbuild-register' : 'node';
+            const runner = isTypeScriptMain ? `node ${TSX_REQUIRE}` : 'node';
             this.log.box(
                 `You can now start the adapter manually by running\n    ` +
                     `${runner} node_modules/iobroker.${this.adapterName}/${pkg.main} --debug 0\nfrom within\n    ${
@@ -254,8 +259,17 @@ export class Watch extends RunCommandBase {
         const execMap: Record<string, string> = {
             js: 'node --inspect --preserve-symlinks --preserve-symlinks-main',
             mjs: 'node --inspect --preserve-symlinks --preserve-symlinks-main',
-            ts: 'node --inspect --preserve-symlinks --preserve-symlinks-main -r @alcalzone/esbuild-register',
+            ts: `node --inspect --preserve-symlinks --preserve-symlinks-main ${TSX_REQUIRE}`,
         };
+
+        // Node.js resolves "-r" relative to the real path of the working directory. With symlinks, that is the
+        // adapter's own directory, where tsx is not installed, so it must also be found in the profile.
+        const env: Record<string, string> = {};
+        if (this.config.useSymlinks) {
+            env.NODE_PATH = [path.join(this.profilePath, 'node_modules'), process.env.NODE_PATH]
+                .filter(Boolean)
+                .join(path.delimiter);
+        }
 
         return {
             script,
@@ -269,6 +283,7 @@ export class Watch extends RunCommandBase {
             ignoreRoot: [],
             delay: 2000,
             execMap,
+            env,
             signal: 'SIGINT',
             args,
         };
