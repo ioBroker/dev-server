@@ -4,6 +4,11 @@
     Placeholder for the next version (at the beginning of the line):
     ## **WORK IN PROGRESS**
  -->
+## **WORK IN PROGRESS**
+
+- (GermanBluefox) Update http-proxy-middleware to 4 (uses `createProxyMiddleware` with `pathFilter` instead of the removed legacy API), source-map to 0.8 and `@iobroker/eslint-config` to 2.3.4
+- (GermanBluefox) Require Node.js >=22.15.0 (was >=22.13.0), as http-proxy-middleware 4 does
+
 ## 0.9.1 (2026-12-14)
 
 - (Garfonso) Allow the install scripts of js-controller and esbuild with npm >= 12, otherwise the database is not initialized during setup and TypeScript adapters cannot be started

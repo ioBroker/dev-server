@@ -4,7 +4,7 @@ import browserSync from 'browser-sync';
 import chalk from 'chalk';
 import express from 'express';
 import fg from 'fast-glob';
-import { legacyCreateProxyMiddleware as createProxyMiddleware } from 'http-proxy-middleware';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import EventEmitter from 'node:events';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -329,20 +329,23 @@ export class RunCommandBase extends CommandBase {
                 // browser-sync proxy for adapter files (for HTML config or HTML tabs)
                 const adminPattern = `/adapter/${this.adapterName}/**`;
                 pathRewrite[`^/adapter/${this.adapterName}/`] = '/';
-                app.use(createProxyMiddleware([adminPattern, '/browser-sync/**'], {
+                app.use(createProxyMiddleware({
+                    pathFilter: [adminPattern, '/browser-sync/**'],
                     target: `http://127.0.0.1:${browserSyncPort}`,
                     //ws: true, // can't have two web-socket connections proxying to different locations
                     pathRewrite,
                 }));
                 // admin proxy
-                app.use(createProxyMiddleware([`!${adminPattern}`, '!/browser-sync/**'], {
+                app.use(createProxyMiddleware({
+                    pathFilter: [`!${adminPattern}`, '!/browser-sync/**'],
                     target: adminUrl,
                     ws: true,
                 }));
             }
             else {
                 // browser-sync proxy (for JSON config only)
-                app.use(createProxyMiddleware(['/browser-sync/**'], {
+                app.use(createProxyMiddleware({
+                    pathFilter: ['/browser-sync/**'],
                     target: `http://127.0.0.1:${browserSyncPort}`,
                     // ws: true, // can't have two web-socket connections proxying to different locations
                 }));
@@ -376,7 +379,8 @@ export class RunCommandBase extends CommandBase {
                 res.send(injectCode(data, this.adapterName, path.basename(jsonConfigFile)));
             });
             // browser-sync proxy
-            app.use(createProxyMiddleware(['/browser-sync/**'], {
+            app.use(createProxyMiddleware({
+                pathFilter: ['/browser-sync/**'],
                 target: `http://127.0.0.1:${browserSyncPort}`,
                 // ws: true, // can't have two web-socket connections proxying to different locations
             }));
@@ -406,13 +410,15 @@ export class RunCommandBase extends CommandBase {
             this.startBrowserSync(browserSyncPort, hasReact);
             // browser-sync proxy
             pathRewrite[`^/adapter/${this.adapterName}/`] = '/';
-            app.use(createProxyMiddleware([adminPattern, '/browser-sync/**'], {
+            app.use(createProxyMiddleware({
+                pathFilter: [adminPattern, '/browser-sync/**'],
                 target: `http://127.0.0.1:${browserSyncPort}`,
                 //ws: true, // can't have two web-socket connections proxying to different locations
                 pathRewrite,
             }));
             // admin proxy
-            app.use(createProxyMiddleware([`!${adminPattern}`, '!/browser-sync/**'], {
+            app.use(createProxyMiddleware({
+                pathFilter: [`!${adminPattern}`, '!/browser-sync/**'],
                 target: `http://127.0.0.1:${this.getPort(HIDDEN_ADMIN_PORT_OFFSET)}`,
                 ws: true,
             }));
@@ -423,7 +429,8 @@ export class RunCommandBase extends CommandBase {
             // serve static admin files
             app.use(`/adapter/${this.adapterName}`, express.static(adminPath));
             // admin proxy for everything else
-            app.use(createProxyMiddleware([`!${adminPattern}`], {
+            app.use(createProxyMiddleware({
+                pathFilter: [`!${adminPattern}`],
                 target: `http://127.0.0.1:${this.getPort(HIDDEN_ADMIN_PORT_OFFSET)}`,
                 ws: true,
             }));
