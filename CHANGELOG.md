@@ -6,6 +6,7 @@
  -->
 ## **WORK IN PROGRESS**
 
+- (Garfonso) Allow the install scripts of js-controller and esbuild with npm >= 12, otherwise the database is not initialized during setup and TypeScript adapters cannot be started
 - (GermanBluefox) Update dependencies: `@iobroker/testing` 6, chalk 6, boxen 9, mocha 12, axios, ws, yargs, nodemon and others; GitHub Actions to v7
 
 ## 0.9.0 (2026-12-14)
