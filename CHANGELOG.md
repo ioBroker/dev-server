@@ -13,6 +13,7 @@
 - (@Apollon77/@copilot) Switch from ts-node to @alcalzone/esbuild-register for TypeScript support to fix conflicts with Node.js experimental TypeScript features
 - (@Apollon77/@copilot) Added support for dynamic reloads for adapters using both jsonConfig and custom tabs simultaneously
 - (UncleSamSwiss) Add support for remote setup via SSH
+- Fix `watch` on Windows without wmic.exe (removed in Windows 11 24H2): child processes are found with PowerShell/CIM and stopped with their whole process tree, so no adapter, tsc or esbuild processes are left running (#589)
 
 ## 0.8.0 (2025-09-20)
 

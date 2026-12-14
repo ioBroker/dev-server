@@ -1,6 +1,9 @@
+import { execFile, execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { Socket } from 'node:net';
+import { promisify } from 'node:util';
 import psTree from 'ps-tree';
+const execFileAsync = promisify(execFile);
 export function escapeStringRegexp(value) {
     // Escape characters with special meaning either inside or outside character sets.
     // Use a simple backslash escape when it’s always valid, and a `\xnn` escape when the simpler form would be disallowed by Unicode patterns’ stricter grammar.
@@ -36,7 +39,19 @@ export function checkPort(port, host = '127.0.0.1', timeout = 1000) {
         });
     });
 }
+/**
+ * Get all descendants (children, grandchildren, ...) of a process.
+ *
+ * @param parentPid The process id of the parent process
+ * @returns the descendants of the process
+ */
 export function getChildProcesses(parentPid) {
+    if (process.platform === 'win32') {
+        return getWindowsChildProcesses(parentPid);
+    }
+    return getPosixChildProcesses(parentPid);
+}
+function getPosixChildProcesses(parentPid) {
     return new Promise((resolve, reject) => psTree(parentPid, (err, children) => {
         if (err) {
             reject(err);
@@ -51,4 +66,74 @@ export function getChildProcesses(parentPid) {
             resolve(children);
         }
     }));
+}
+/**
+ * PowerShell script that lists all processes as lines "<pid> <parent pid> <name>".
+ * ps-tree uses wmic.exe on Windows, which no longer exists on current Windows 11 versions (see #589).
+ */
+const WINDOWS_PROCESS_LIST_SCRIPT = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ' +
+    "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.Name }";
+async function getWindowsChildProcesses(parentPid) {
+    const { stdout } = await execFileAsync('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-EncodedCommand',
+        Buffer.from(WINDOWS_PROCESS_LIST_SCRIPT, 'utf16le').toString('base64'),
+    ], { windowsHide: true, maxBuffer: 10 * 1024 * 1024 });
+    return findDescendants(parseWindowsProcessList(stdout), parentPid);
+}
+/**
+ * Parse the output of {@link WINDOWS_PROCESS_LIST_SCRIPT}
+ *
+ * @param output The lines "<pid> <parent pid> <name>"
+ * @returns all processes
+ */
+export function parseWindowsProcessList(output) {
+    const processes = [];
+    for (const line of output.split(/\r?\n/)) {
+        const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/);
+        if (match) {
+            processes.push({ PID: match[1], PPID: match[2], COMMAND: match[3], STAT: '' });
+        }
+    }
+    return processes;
+}
+/**
+ * Find all descendants of a process
+ *
+ * @param processes All processes
+ * @param parentPid The process id of the parent process
+ * @returns the children, grandchildren, ... of the process
+ */
+export function findDescendants(processes, parentPid) {
+    const descendants = [];
+    const seen = new Set([String(parentPid)]);
+    const queue = [String(parentPid)];
+    while (queue.length > 0) {
+        const pid = queue.shift();
+        for (const p of processes) {
+            if (p.PPID === pid && !seen.has(p.PID)) {
+                seen.add(p.PID);
+                descendants.push(p);
+                queue.push(p.PID);
+            }
+        }
+    }
+    return descendants;
+}
+/**
+ * Windows only: terminate a process and all its descendants.
+ *
+ * On Windows, killing a process (with any signal) terminates only this process, not its children.
+ * This would leave e.g. the processes started by "npm run ..." (through cmd.exe) running.
+ *
+ * @param pid The process id of the root of the process tree
+ */
+export function killProcessTreeSync(pid) {
+    try {
+        execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    }
+    catch {
+        // the process doesn't exist anymore
+    }
 }
