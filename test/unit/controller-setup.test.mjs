@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { IOBROKER_COMMAND } from '../dist/commands/CommandBase.js';
-import { Setup } from '../dist/commands/Setup.js';
-import { Update } from '../dist/commands/Update.js';
+import { IOBROKER_COMMAND } from '../../dist/commands/CommandBase.js';
+import { Setup } from '../../dist/commands/Setup.js';
+import { Update } from '../../dist/commands/Update.js';
 
 // js-controller 8 no longer runs "setup first" in its install script, so dev-server has to do it
 // after installing or updating js-controller and before using any other ioBroker command.
