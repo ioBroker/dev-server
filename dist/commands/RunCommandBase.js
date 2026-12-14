@@ -191,7 +191,17 @@ export class RunCommandBase extends CommandBase {
                             }
                             switch (data[0]) {
                                 case 0:
-                                    if (data.length > 3) {
+                                    if (data[2] === '___ready___') {
+                                        // admin sends the changes of an object only to the clients that subscribed
+                                        // to it: watch needs them for the instance of the adapter
+                                        this.websocket?.send(JSON.stringify([
+                                            3,
+                                            1,
+                                            'subscribeObjects',
+                                            [`system.adapter.${this.adapterName}.0`],
+                                        ]));
+                                    }
+                                    else if (data.length > 3) {
                                         this.socketEvents.emit(data[2], data[3]);
                                     }
                                     break;
