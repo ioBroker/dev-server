@@ -12,6 +12,7 @@
 - (oweitman/Apollon77) Update chokidar and express
 - (@Apollon77/@copilot) Switch from ts-node to @alcalzone/esbuild-register for TypeScript support to fix conflicts with Node.js experimental TypeScript features
 - (@Apollon77/@copilot) Added support for dynamic reloads for adapters using both jsonConfig and custom tabs simultaneously
+- Read the admin UI types from `common.adminUI` (was `adminUi`, so the tab of jsonConfig adapters was not detected) and wait for the first finished vite build of `watch:react` instead of its "watching for file changes" message
 - (UncleSamSwiss) Add support for remote setup via SSH
 
 ## 0.8.0 (2025-09-20)

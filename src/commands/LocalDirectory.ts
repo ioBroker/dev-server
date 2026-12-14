@@ -87,7 +87,7 @@ export class LocalDirectory implements IEnvironment {
     public async spawnAndAwaitOutput(
         command: string,
         args: ReadonlyArray<string>,
-        awaitMsg: string | RegExp,
+        awaitMsg: string | RegExp | ((output: string) => boolean),
         options?: cp.SpawnOptions,
     ): Promise<cp.ChildProcess> {
         const proc = await this.spawnProcess(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -107,6 +107,10 @@ export class LocalDirectory implements IEnvironment {
 
                 if (typeof awaitMsg === 'string') {
                     if (str.includes(awaitMsg)) {
+                        resolve(proc);
+                    }
+                } else if (typeof awaitMsg === 'function') {
+                    if (awaitMsg(str)) {
                         resolve(proc);
                     }
                 } else {
