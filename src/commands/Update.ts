@@ -11,10 +11,19 @@ export class Update extends CommandBase {
         }
 
         await this.profileDir.exec('npm update --loglevel error');
+
+        if (this.isJSController()) {
+            await this.installLocalAdapter();
+        }
+
+        // "npm update" may have installed a new version of js-controller, which has to be set up before the
+        // following commands (js-controller 8 does it itself only when the controller starts)
+        await this.setupController();
+
         await this.uploadAdapter('admin');
 
-        await this.installLocalAdapter();
         if (!this.isJSController()) {
+            await this.installLocalAdapter();
             await this.uploadAdapter(this.adapterName);
         }
 

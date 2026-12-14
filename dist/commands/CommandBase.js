@@ -112,6 +112,20 @@ export class CommandBase {
             await this.rootDir.exec('npm run build');
         }
     }
+    /**
+     * Initialize the installed js-controller: create or migrate the objects it needs (e.g. "system.config" and the
+     * views), like after an installation or an upgrade.
+     *
+     * Up to version 7, the install script of js-controller did this during "npm install". Version 8 no longer has
+     * this script and does it only on the first start of the controller after an installation or upgrade, so the
+     * CLI commands used before (e.g. "upload") fail with 'Cannot find view "system"'.
+     * For older versions, it is the same command their install script ran, so running it again does no harm.
+     * The existing iobroker.json is kept.
+     */
+    async setupController() {
+        this.log.notice('Initialize js-controller');
+        await this.profileDir.exec(`${IOBROKER_COMMAND} setup first`);
+    }
     async uploadAdapter(name) {
         this.log.notice(`Upload iobroker.${name}`);
         await this.profileDir.exec(`${IOBROKER_COMMAND} upload ${name}`);
