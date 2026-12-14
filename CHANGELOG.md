@@ -4,6 +4,10 @@
     Placeholder for the next version (at the beginning of the line):
     ## **WORK IN PROGRESS**
  -->
+## **WORK IN PROGRESS**
+
+- (GermanBluefox) Update dependencies: `@iobroker/testing` 6, chalk 6, boxen 9, mocha 12, axios, ws, yargs, nodemon and others; GitHub Actions to v7
+
 ## 0.9.0 (2026-12-14)
 
 - (Garfonso) Restore the shebang of the CLI entry point, the command failed when installed from git or via npm link
