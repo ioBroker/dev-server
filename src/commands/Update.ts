@@ -12,6 +12,9 @@ export class Update extends CommandBase {
 
         await this.profileDir.exec('npm update --loglevel error');
 
+        // profiles of older versions of dev-server have another package to run TypeScript
+        await this.ensureTypeScriptRunner();
+
         if (this.isJSController()) {
             await this.installLocalAdapter();
         }
