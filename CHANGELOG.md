@@ -7,6 +7,7 @@
 
 ## **WORK IN PROGRESS**
 
+- (Garfonso) Restore the shebang of the CLI entry point, the command failed when installed from git or via npm link
 - (@Apollon77/@copilot) **BREAKING:** Require Node.js >=22.13.0 (was >=16.0.0)
 - (Garfonso) Test on Node.js 22, 24 and 26 in CI; Node.js 20 is dropped because current ioBroker.admin requires >=22.19.0
 - Initialize js-controller with "setup first" during `setup` and `update`: js-controller 8 no longer does this in its install script, so `setup` failed with 'Cannot find view "system"'
