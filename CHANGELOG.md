@@ -4,15 +4,23 @@
     Placeholder for the next version (at the beginning of the line):
     ## **WORK IN PROGRESS**
  -->
-
 ## **WORK IN PROGRESS**
 
 - (Garfonso) Allow the install scripts of js-controller and esbuild with npm >= 12, otherwise the database is not initialized during setup and TypeScript adapters cannot be started
-- (@Apollon77/@copilot) **BREAKING:** Require Node.js >=20.19.0 <22.0.0 || >=22.13.0 (was >=16.0.0)
+- (GermanBluefox) Update dependencies: `@iobroker/testing` 6, chalk 6, boxen 9, mocha 12, axios, ws, yargs, nodemon and others; GitHub Actions to v7
+
+## 0.9.0 (2026-12-14)
+
+- (Garfonso) Restore the shebang of the CLI entry point, the command failed when installed from git or via npm link
+- (@Apollon77/@copilot) **BREAKING:** Require Node.js >=22.13.0 (was >=16.0.0)
+- (Garfonso) Test on Node.js 22, 24 and 26 in CI; Node.js 20 is dropped because current ioBroker.admin requires >=22.19.0
+- (GermanBluefox) Initialize js-controller with "setup first" during `setup` and `update`: js-controller 8 no longer does this in its install script, so `setup` failed with 'Cannot find view "system"'
 - (oweitman/Apollon77) Update chokidar and express
 - (@Apollon77/@copilot) Switch from ts-node to @alcalzone/esbuild-register for TypeScript support to fix conflicts with Node.js experimental TypeScript features
 - (@Apollon77/@copilot) Added support for dynamic reloads for adapters using both jsonConfig and custom tabs simultaneously
+- (GermanBluefox) Read the admin UI types from `common.adminUI` (was `adminUi`, so the tab of jsonConfig adapters was not detected) and wait for the first finished vite build of `watch:react` instead of its "watching for file changes" message
 - (UncleSamSwiss) Add support for remote setup via SSH
+- (GermanBluefox) Fix `watch` on Windows without wmic.exe (removed in Windows 11 24H2): child processes are found with PowerShell/CIM and stopped with their whole process tree, so no adapter, tsc or esbuild processes are left running (#589)
 
 ## 0.8.0 (2025-09-20)
 

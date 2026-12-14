@@ -5,9 +5,12 @@ import path from 'node:path';
 import nodemon from 'nodemon';
 import type { DevServer } from '../DevServer.js';
 import { RunCommandBase } from './RunCommandBase.js';
-import { delay } from './utils.js';
+import { delay, killProcessTreeSync } from './utils.js';
 
 export class Watch extends RunCommandBase {
+    /** The process id of the process started by nodemon (on Windows: cmd.exe, which starts the adapter) */
+    private nodemonChildPid?: number;
+
     constructor(
         owner: DevServer,
         protected readonly startAdapter: boolean,
@@ -163,8 +166,23 @@ export class Watch extends RunCommandBase {
 
         nodemon(this.createNodemonConfig(script, fullBaseDir));
 
+        if (process.platform === 'win32') {
+            // When this process exits, nodemon kills only its child process (cmd.exe), but not the adapter started by it.
+            // This must run before the exit handler of nodemon: the tree can't be found anymore once cmd.exe is gone.
+            process.prependListener('exit', () => {
+                if (this.nodemonChildPid) {
+                    killProcessTreeSync(this.nodemonChildPid);
+                }
+            });
+        }
+
         nodemon
             .on('log', (msg: { type: 'log' | 'info' | 'status' | 'detail' | 'fail' | 'error'; message: string }) => {
+                const childPid = msg.type === 'detail' && msg.message.match(/child pid: (\d+)/);
+                if (childPid) {
+                    this.nodemonChildPid = parseInt(childPid[1]);
+                }
+
                 if (isExiting) {
                     return;
                 }
@@ -196,7 +214,12 @@ export class Watch extends RunCommandBase {
                 this.log.error('nodemon has exited');
                 return this.exit(-2);
             })
+            .on('exit', () => {
+                // the process id may be reused by another process from now on
+                this.nodemonChildPid = undefined;
+            })
             .on('crash', () => {
+                this.nodemonChildPid = undefined;
                 if (this.isJSController()) {
                     this.log.debug('nodemon has exited as expected');
                     return this.exit(-1);

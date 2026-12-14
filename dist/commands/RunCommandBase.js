@@ -17,6 +17,50 @@ import { RemoteConnection } from './RemoteConnection.js';
 import { checkPort, delay, readJson } from './utils.js';
 const CONTROLLER_DEBUGGER_PORT = 9228;
 export const ADAPTER_DEBUGGER_PORT = 9229;
+/**
+ * Determine how the configuration and the tab of an adapter are shown, like admin does.
+ *
+ * @param adminUI The value of `common.adminUI` in io-package.json
+ * @param hasJsonConfigFile Whether admin/jsonConfig.json(5) exists
+ * @returns The type of the configuration UI and the tab UI
+ */
+export function getUiCapabilities(adminUI, hasJsonConfigFile) {
+    let configType = hasJsonConfigFile ? 'json' : 'none';
+    let tabType = 'none';
+    if (adminUI?.config === 'json') {
+        configType = 'json';
+    }
+    else if (adminUI?.config === 'html' || adminUI?.config === 'materialize') {
+        configType = 'html';
+    }
+    if (adminUI?.tab === 'json') {
+        tabType = 'json';
+    }
+    else if (adminUI?.tab === 'html' || adminUI?.tab === 'materialize') {
+        tabType = 'html';
+    }
+    return { configType, tabType };
+}
+/**
+ * Wait for the first finished build of a React (or other admin UI) build in watch mode.
+ *
+ * Vite prints "watching for file changes..." before its first build is finished, and "built in ..." after
+ * each build. Other tools (e.g. parcel, esbuild) print their "watching" line after the first build.
+ *
+ * @returns a function that is called with every output of the build and returns true once the first build is done
+ */
+export function createUiBuildDoneDetector() {
+    let isVite = false;
+    return (output) => {
+        // eslint-disable-next-line no-control-regex
+        const text = output.replace(/\x1B\[[0-9;]*m/g, '');
+        isVite ||= /\bvite v\d/i.test(text);
+        if (isVite) {
+            return /built in/i.test(text);
+        }
+        return /(built in|done in|watching (files )?for)/i.test(text);
+    };
+}
 export class RunCommandBase extends CommandBase {
     websocket;
     socketEvents = new EventEmitter();
@@ -168,10 +212,10 @@ export class RunCommandBase extends CommandBase {
         this.log.box(`Admin is now reachable under http://127.0.0.1:${this.config.adminPort}/`);
     }
     /**
-     * Detect adapter UI capabilities by reading io-package.json adminUi configuration
+     * Detect adapter UI capabilities by reading io-package.json adminUI configuration
      *
      * This method determines how the adapter's configuration and tab UI should be handled
-     * by checking the adminUi field in io-package.json, which is the official ioBroker schema.
+     * by checking the adminUI field in io-package.json, which is the official ioBroker schema.
      * It also checks for the presence of jsonConfig files to support legacy adapters.
      *
      * The detection logic replicates what the admin interface does to ensure dev-server
@@ -182,44 +226,24 @@ export class RunCommandBase extends CommandBase {
      *   - tabType: 'json' (jsonTab), 'html' (HTML/React tab), or 'none'
      */
     async getAdapterUiCapabilities() {
-        let configType = 'none';
-        let tabType = 'none';
-        // Check for jsonConfig files first
-        if (this.getJsonConfigPath()) {
-            configType = 'json';
-        }
+        let adminUI;
         if (!this.isJSController()) {
-            // Check io-package.json adminUi field (replicate what admin does)
+            // Check io-package.json adminUI field (replicate what admin does)
             try {
                 const ioPackage = await this.readIoPackageJson();
-                if (ioPackage?.common?.adminUi) {
-                    const adminUi = ioPackage.common.adminUi;
-                    this.log.debug(`Found adminUi configuration in io-package.json: ${JSON.stringify(adminUi)}`);
-                    // Set config type based on adminUi.config
-                    if (adminUi.config === 'json') {
-                        configType = 'json';
-                    }
-                    else if (adminUi.config === 'html' || adminUi.config === 'materialize') {
-                        configType = 'html';
-                    }
-                    // Set tab type based on adminUi.tab
-                    if (adminUi.tab === 'json') {
-                        tabType = 'json';
-                    }
-                    else if (adminUi.tab === 'html' || adminUi.tab === 'materialize') {
-                        tabType = 'html';
-                    }
+                // "adminUI" is the official name, "adminUi" was used by earlier versions of dev-server
+                adminUI = ioPackage?.common?.adminUI ?? ioPackage?.common?.adminUi;
+                if (adminUI) {
+                    this.log.debug(`Found adminUI configuration in io-package.json: ${JSON.stringify(adminUI)}`);
                 }
             }
             catch (error) {
-                this.log.debug(`Failed to read io-package.json adminUi: ${error}`);
+                this.log.debug(`Failed to read io-package.json adminUI: ${error}`);
             }
         }
-        this.log.debug(`UI capabilities: configType=${configType}, tabType=${tabType}`);
-        return {
-            configType,
-            tabType,
-        };
+        const capabilities = getUiCapabilities(adminUI, !!this.getJsonConfigPath());
+        this.log.debug(`UI capabilities: configType=${capabilities.configType}, tabType=${capabilities.tabType}`);
+        return capabilities;
     }
     getJsonConfigPath() {
         const jsonConfigPath = path.resolve(this.rootPath, 'admin/jsonConfig.json');
@@ -485,7 +509,9 @@ export class RunCommandBase extends CommandBase {
     async startReact(scriptName) {
         this.log.notice('Starting React build');
         this.log.debug('Waiting for first successful React build...');
-        await this.rootDir.spawnAndAwaitOutput('npm', ['run', scriptName], /(built in|done in|watching (files )?for)/i, {
+        await this.rootDir.spawnAndAwaitOutput('npm', ['run', scriptName], 
+        // vite prints "watching for file changes" before the first build is done
+        createUiBuildDoneDetector(), {
             shell: true,
         });
     }

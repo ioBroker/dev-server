@@ -27,6 +27,61 @@ const CONTROLLER_DEBUGGER_PORT = 9228;
 
 export const ADAPTER_DEBUGGER_PORT = 9229;
 
+export interface AdapterUiCapabilities {
+    configType: 'json' | 'html' | 'none';
+    tabType: 'json' | 'html' | 'none';
+}
+
+/**
+ * Determine how the configuration and the tab of an adapter are shown, like admin does.
+ *
+ * @param adminUI The value of `common.adminUI` in io-package.json
+ * @param hasJsonConfigFile Whether admin/jsonConfig.json(5) exists
+ * @returns The type of the configuration UI and the tab UI
+ */
+export function getUiCapabilities(
+    adminUI: { config?: string; tab?: string } | undefined,
+    hasJsonConfigFile: boolean,
+): AdapterUiCapabilities {
+    let configType: AdapterUiCapabilities['configType'] = hasJsonConfigFile ? 'json' : 'none';
+    let tabType: AdapterUiCapabilities['tabType'] = 'none';
+
+    if (adminUI?.config === 'json') {
+        configType = 'json';
+    } else if (adminUI?.config === 'html' || adminUI?.config === 'materialize') {
+        configType = 'html';
+    }
+
+    if (adminUI?.tab === 'json') {
+        tabType = 'json';
+    } else if (adminUI?.tab === 'html' || adminUI?.tab === 'materialize') {
+        tabType = 'html';
+    }
+
+    return { configType, tabType };
+}
+
+/**
+ * Wait for the first finished build of a React (or other admin UI) build in watch mode.
+ *
+ * Vite prints "watching for file changes..." before its first build is finished, and "built in ..." after
+ * each build. Other tools (e.g. parcel, esbuild) print their "watching" line after the first build.
+ *
+ * @returns a function that is called with every output of the build and returns true once the first build is done
+ */
+export function createUiBuildDoneDetector(): (output: string) => boolean {
+    let isVite = false;
+    return (output: string): boolean => {
+        // eslint-disable-next-line no-control-regex
+        const text = output.replace(/\x1B\[[0-9;]*m/g, '');
+        isVite ||= /\bvite v\d/i.test(text);
+        if (isVite) {
+            return /built in/i.test(text);
+        }
+        return /(built in|done in|watching (files )?for)/i.test(text);
+    };
+}
+
 export abstract class RunCommandBase extends CommandBase {
     private websocket?: WebSocket;
 
@@ -199,10 +254,10 @@ export abstract class RunCommandBase extends CommandBase {
     }
 
     /**
-     * Detect adapter UI capabilities by reading io-package.json adminUi configuration
+     * Detect adapter UI capabilities by reading io-package.json adminUI configuration
      *
      * This method determines how the adapter's configuration and tab UI should be handled
-     * by checking the adminUi field in io-package.json, which is the official ioBroker schema.
+     * by checking the adminUI field in io-package.json, which is the official ioBroker schema.
      * It also checks for the presence of jsonConfig files to support legacy adapters.
      *
      * The detection logic replicates what the admin interface does to ensure dev-server
@@ -212,51 +267,27 @@ export abstract class RunCommandBase extends CommandBase {
      *   - configType: 'json' (jsonConfig), 'html' (HTML/React config), or 'none'
      *   - tabType: 'json' (jsonTab), 'html' (HTML/React tab), or 'none'
      */
-    private async getAdapterUiCapabilities(): Promise<{
-        configType: 'json' | 'html' | 'none';
-        tabType: 'json' | 'html' | 'none';
-    }> {
-        let configType: 'json' | 'html' | 'none' = 'none';
-        let tabType: 'json' | 'html' | 'none' = 'none';
-
-        // Check for jsonConfig files first
-        if (this.getJsonConfigPath()) {
-            configType = 'json';
-        }
+    private async getAdapterUiCapabilities(): Promise<AdapterUiCapabilities> {
+        let adminUI: { config?: string; tab?: string } | undefined;
 
         if (!this.isJSController()) {
-            // Check io-package.json adminUi field (replicate what admin does)
+            // Check io-package.json adminUI field (replicate what admin does)
             try {
                 const ioPackage = await this.readIoPackageJson();
-                if (ioPackage?.common?.adminUi) {
-                    const adminUi = ioPackage.common.adminUi;
-                    this.log.debug(`Found adminUi configuration in io-package.json: ${JSON.stringify(adminUi)}`);
-
-                    // Set config type based on adminUi.config
-                    if (adminUi.config === 'json') {
-                        configType = 'json';
-                    } else if (adminUi.config === 'html' || adminUi.config === 'materialize') {
-                        configType = 'html';
-                    }
-
-                    // Set tab type based on adminUi.tab
-                    if (adminUi.tab === 'json') {
-                        tabType = 'json';
-                    } else if (adminUi.tab === 'html' || adminUi.tab === 'materialize') {
-                        tabType = 'html';
-                    }
+                // "adminUI" is the official name, "adminUi" was used by earlier versions of dev-server
+                adminUI = ioPackage?.common?.adminUI ?? ioPackage?.common?.adminUi;
+                if (adminUI) {
+                    this.log.debug(`Found adminUI configuration in io-package.json: ${JSON.stringify(adminUI)}`);
                 }
             } catch (error) {
-                this.log.debug(`Failed to read io-package.json adminUi: ${error as Error}`);
+                this.log.debug(`Failed to read io-package.json adminUI: ${error as Error}`);
             }
         }
 
-        this.log.debug(`UI capabilities: configType=${configType}, tabType=${tabType}`);
+        const capabilities = getUiCapabilities(adminUI, !!this.getJsonConfigPath());
+        this.log.debug(`UI capabilities: configType=${capabilities.configType}, tabType=${capabilities.tabType}`);
 
-        return {
-            configType,
-            tabType,
-        };
+        return capabilities;
     }
 
     private getJsonConfigPath(): string {
@@ -589,7 +620,8 @@ export abstract class RunCommandBase extends CommandBase {
         await this.rootDir.spawnAndAwaitOutput(
             'npm',
             ['run', scriptName],
-            /(built in|done in|watching (files )?for)/i,
+            // vite prints "watching for file changes" before the first build is done
+            createUiBuildDoneDetector(),
             {
                 shell: true,
             },

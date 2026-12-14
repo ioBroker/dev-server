@@ -4,10 +4,15 @@ import { copyFile, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Logger } from '../logger.js';
 import type { IEnvironment } from './IEnvironment.js';
-import { delay, getChildProcesses, readJson, writeJson } from './utils.js';
+import { delay, getChildProcesses, killProcessTreeSync, readJson, writeJson } from './utils.js';
+
+function isRunning(proc: cp.ChildProcess): boolean {
+    return proc.exitCode === null && proc.signalCode === null;
+}
 
 export class LocalDirectory implements IEnvironment {
     protected readonly childProcesses: cp.ChildProcess[] = [];
+    private readonly killedProcesses = new WeakSet<cp.ChildProcess>();
 
     constructor(
         private readonly directory: string,
@@ -87,7 +92,7 @@ export class LocalDirectory implements IEnvironment {
     public async spawnAndAwaitOutput(
         command: string,
         args: ReadonlyArray<string>,
-        awaitMsg: string | RegExp,
+        awaitMsg: string | RegExp | ((output: string) => boolean),
         options?: cp.SpawnOptions,
     ): Promise<cp.ChildProcess> {
         const proc = await this.spawnProcess(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -109,6 +114,10 @@ export class LocalDirectory implements IEnvironment {
                     if (str.includes(awaitMsg)) {
                         resolve(proc);
                     }
+                } else if (typeof awaitMsg === 'function') {
+                    if (awaitMsg(str)) {
+                        resolve(proc);
+                    }
                 } else {
                     if (awaitMsg.test(str)) {
                         resolve(proc);
@@ -120,7 +129,7 @@ export class LocalDirectory implements IEnvironment {
 
             proc.on('exit', code => reject(new Error(`Exited with ${code}`)));
             process.on('SIGINT', () => {
-                proc.kill('SIGINT');
+                this.killProcess(proc, 'SIGINT');
                 reject(new Error('SIGINT'));
             });
         });
@@ -152,11 +161,17 @@ export class LocalDirectory implements IEnvironment {
                 }
             });
             proc.on('exit', () => (alive = false));
-            process.on('exit', () => alive && proc.kill('SIGINT'));
+            process.on('exit', () => alive && this.killProcess(proc, 'SIGINT'));
         });
     }
 
     public async exitChildProcesses(signal = 'SIGINT'): Promise<void> {
+        if (process.platform === 'win32') {
+            // Windows has no signals: every kill terminates the process immediately, so there is no reason to wait
+            this.childProcesses.forEach(p => this.killProcess(p, 'SIGKILL'));
+            return;
+        }
+
         const childPids = this.childProcesses.map(p => p.pid).filter(p => !!p) as number[];
         const tryKill = (pid: number, signal: string): void => {
             try {
@@ -182,6 +197,24 @@ export class LocalDirectory implements IEnvironment {
     }
 
     public sendSigIntToChildProcesses(): void {
-        this.childProcesses.forEach(p => p.kill('SIGINT'));
+        this.childProcesses.forEach(p => this.killProcess(p, 'SIGINT'));
+    }
+
+    /**
+     * Stop a child process, if it is still running (the process id of a finished one may belong to another process).
+     *
+     * On Windows, its descendants are terminated as well: there, a kill (with any signal) terminates only the
+     * process itself, e.g. only cmd.exe of a command started with "shell: true", and its children would keep running.
+     */
+    private killProcess(proc: cp.ChildProcess, signal: NodeJS.Signals): void {
+        if (!isRunning(proc) || this.killedProcesses.has(proc)) {
+            return;
+        }
+        if (process.platform === 'win32' && proc.pid) {
+            killProcessTreeSync(proc.pid);
+            this.killedProcesses.add(proc);
+        } else {
+            proc.kill(signal);
+        }
     }
 }

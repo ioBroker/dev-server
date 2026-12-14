@@ -2,11 +2,15 @@ import * as cp from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { copyFile, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { delay, getChildProcesses, readJson, writeJson } from './utils.js';
+import { delay, getChildProcesses, killProcessTreeSync, readJson, writeJson } from './utils.js';
+function isRunning(proc) {
+    return proc.exitCode === null && proc.signalCode === null;
+}
 export class LocalDirectory {
     directory;
     log;
     childProcesses = [];
+    killedProcesses = new WeakSet();
     constructor(directory, log) {
         this.directory = directory;
         this.log = log;
@@ -85,6 +89,11 @@ export class LocalDirectory {
                         resolve(proc);
                     }
                 }
+                else if (typeof awaitMsg === 'function') {
+                    if (awaitMsg(str)) {
+                        resolve(proc);
+                    }
+                }
                 else {
                     if (awaitMsg.test(str)) {
                         resolve(proc);
@@ -95,7 +104,7 @@ export class LocalDirectory {
             proc.stderr?.on('data', handleStream(true));
             proc.on('exit', code => reject(new Error(`Exited with ${code}`)));
             process.on('SIGINT', () => {
-                proc.kill('SIGINT');
+                this.killProcess(proc, 'SIGINT');
                 reject(new Error('SIGINT'));
             });
         });
@@ -122,10 +131,15 @@ export class LocalDirectory {
                 }
             });
             proc.on('exit', () => (alive = false));
-            process.on('exit', () => alive && proc.kill('SIGINT'));
+            process.on('exit', () => alive && this.killProcess(proc, 'SIGINT'));
         });
     }
     async exitChildProcesses(signal = 'SIGINT') {
+        if (process.platform === 'win32') {
+            // Windows has no signals: every kill terminates the process immediately, so there is no reason to wait
+            this.childProcesses.forEach(p => this.killProcess(p, 'SIGKILL'));
+            return;
+        }
         const childPids = this.childProcesses.map(p => p.pid).filter(p => !!p);
         const tryKill = (pid, signal) => {
             try {
@@ -152,6 +166,24 @@ export class LocalDirectory {
         }
     }
     sendSigIntToChildProcesses() {
-        this.childProcesses.forEach(p => p.kill('SIGINT'));
+        this.childProcesses.forEach(p => this.killProcess(p, 'SIGINT'));
+    }
+    /**
+     * Stop a child process, if it is still running (the process id of a finished one may belong to another process).
+     *
+     * On Windows, its descendants are terminated as well: there, a kill (with any signal) terminates only the
+     * process itself, e.g. only cmd.exe of a command started with "shell: true", and its children would keep running.
+     */
+    killProcess(proc, signal) {
+        if (!isRunning(proc) || this.killedProcesses.has(proc)) {
+            return;
+        }
+        if (process.platform === 'win32' && proc.pid) {
+            killProcessTreeSync(proc.pid);
+            this.killedProcesses.add(proc);
+        }
+        else {
+            proc.kill(signal);
+        }
     }
 }
