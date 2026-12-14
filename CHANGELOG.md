@@ -4,8 +4,7 @@
     Placeholder for the next version (at the beginning of the line):
     ## **WORK IN PROGRESS**
  -->
-
-## **WORK IN PROGRESS**
+## 0.9.0 (2026-12-14)
 
 - (Garfonso) Restore the shebang of the CLI entry point, the command failed when installed from git or via npm link
 - (@Apollon77/@copilot) **BREAKING:** Require Node.js >=22.13.0 (was >=16.0.0)
