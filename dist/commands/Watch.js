@@ -3,7 +3,7 @@ import fg from 'fast-glob';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import nodemon from 'nodemon';
-import { TSX_REQUIRE } from './CommandBase.js';
+import { IOBROKER_COMMAND, TSX_REQUIRE } from './CommandBase.js';
 import { RunCommandBase } from './RunCommandBase.js';
 import { delay, killProcessTreeSync } from './utils.js';
 export class Watch extends RunCommandBase {
@@ -31,10 +31,34 @@ export class Watch extends RunCommandBase {
             await this.startServer(this.useBrowserSync);
         }
         else {
+            // watch runs the adapter itself (or the developer does it with --noStart), so js-controller must not
+            // start the instance a second time; it may have been enabled since setup, e.g. with the start button
+            await this.disableAdapterInstance();
             await this.startJsController();
             await this.startServer(this.useBrowserSync);
+            this.keepAdapterInstanceDisabled();
             await this.startAdapterWatch();
         }
+    }
+    get adapterInstanceId() {
+        return `system.adapter.${this.adapterName}.0`;
+    }
+    async disableAdapterInstance() {
+        try {
+            await this.profileDir.exec(`${IOBROKER_COMMAND} object set ${this.adapterInstanceId} common.enabled=false`);
+        }
+        catch (error) {
+            this.log.warn(`Couldn't disable ${this.adapterName}.0: ${error}`);
+        }
+    }
+    /** Disable the instance again when it gets enabled while watch is running (start button in admin, "iobroker start") */
+    keepAdapterInstanceDisabled() {
+        this.socketEvents.on('objectChange', (args) => {
+            if (Array.isArray(args) && args[0] === this.adapterInstanceId && args[1]?.common?.enabled) {
+                this.log.warn(`${this.adapterName}.0 was enabled, but dev-server runs the adapter itself and js-controller would start it a second time: disabling it again`);
+                void this.disableAdapterInstance();
+            }
+        });
     }
     async startAdapterWatch() {
         // figure out if we need to watch for TypeScript changes
@@ -219,7 +243,11 @@ export class Watch extends RunCommandBase {
         });
         if (!this.isJSController()) {
             this.socketEvents.on('objectChange', (args) => {
-                if (Array.isArray(args) && args.length > 1 && args[0] === `system.adapter.${this.adapterName}.0`) {
+                if (Array.isArray(args) && args.length > 1 && args[0] === this.adapterInstanceId) {
+                    if (args[1]?.common?.enabled) {
+                        // it is disabled again by keepAdapterInstanceDisabled(): the restart follows that change
+                        return;
+                    }
                     this.log.notice('Adapter configuration changed, restarting nodemon...');
                     nodemon.restart();
                 }
