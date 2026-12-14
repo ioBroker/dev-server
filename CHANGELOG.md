@@ -14,6 +14,7 @@
 - (oweitman/Apollon77) Update chokidar and express
 - (@Apollon77/@copilot) Switch from ts-node to @alcalzone/esbuild-register for TypeScript support to fix conflicts with Node.js experimental TypeScript features
 - (@Apollon77/@copilot) Added support for dynamic reloads for adapters using both jsonConfig and custom tabs simultaneously
+- Read the admin UI types from `common.adminUI` (was `adminUi`, so the tab of jsonConfig adapters was not detected) and wait for the first finished vite build of `watch:react` instead of its "watching for file changes" message
 - (UncleSamSwiss) Add support for remote setup via SSH
 - Fix `watch` on Windows without wmic.exe (removed in Windows 11 24H2): child processes are found with PowerShell/CIM and stopped with their whole process tree, so no adapter, tsc or esbuild processes are left running (#589)
 

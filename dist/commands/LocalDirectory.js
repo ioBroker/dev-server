@@ -89,6 +89,11 @@ export class LocalDirectory {
                         resolve(proc);
                     }
                 }
+                else if (typeof awaitMsg === 'function') {
+                    if (awaitMsg(str)) {
+                        resolve(proc);
+                    }
+                }
                 else {
                     if (awaitMsg.test(str)) {
                         resolve(proc);
