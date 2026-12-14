@@ -14,7 +14,7 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.15.0"
   },
   "scripts": {
     "test": "mocha test/*.test.mjs --exit",
@@ -45,7 +45,7 @@
   "devDependencies": {
     "@alcalzone/release-script": "^5.2.1",
     "@alcalzone/release-script-plugin-license": "^5.2.2",
-    "@iobroker/eslint-config": "^2.2.0",
+    "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/types": "^7.1.0",
     "@types/browser-sync": "^2.29.1",
     "@types/express": "^5.0.6",
@@ -71,12 +71,12 @@
     "enquirer": "^2.4.1",
     "express": "^5.2.1",
     "fast-glob": "^3.3.3",
-    "http-proxy-middleware": "^3.0.5",
+    "http-proxy-middleware": "^4.2.2",
     "nodemon": "^3.1.14",
     "ps-tree": "^1.2.0",
     "rimraf": "^6.1.2",
     "semver": "^7.8.6",
-    "source-map": "^0.7.6",
+    "source-map": "^0.8.0",
     "ssh2": "^1.17.0",
     "ssh2-exec": "^0.8.5",
     "table": "^6.9.0",

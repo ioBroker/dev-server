@@ -4,7 +4,7 @@ import browserSync from 'browser-sync';
 import chalk from 'chalk';
 import express, { type Application } from 'express';
 import fg from 'fast-glob';
-import { legacyCreateProxyMiddleware as createProxyMiddleware } from 'http-proxy-middleware';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import EventEmitter from 'node:events';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -393,7 +393,8 @@ export abstract class RunCommandBase extends CommandBase {
                 const adminPattern = `/adapter/${this.adapterName}/**`;
                 pathRewrite[`^/adapter/${this.adapterName}/`] = '/';
                 app.use(
-                    createProxyMiddleware([adminPattern, '/browser-sync/**'], {
+                    createProxyMiddleware({
+                        pathFilter: [adminPattern, '/browser-sync/**'],
                         target: `http://127.0.0.1:${browserSyncPort}`,
                         //ws: true, // can't have two web-socket connections proxying to different locations
                         pathRewrite,
@@ -402,7 +403,8 @@ export abstract class RunCommandBase extends CommandBase {
 
                 // admin proxy
                 app.use(
-                    createProxyMiddleware([`!${adminPattern}`, '!/browser-sync/**'], {
+                    createProxyMiddleware({
+                        pathFilter: [`!${adminPattern}`, '!/browser-sync/**'],
                         target: adminUrl,
                         ws: true,
                     }),
@@ -410,7 +412,8 @@ export abstract class RunCommandBase extends CommandBase {
             } else {
                 // browser-sync proxy (for JSON config only)
                 app.use(
-                    createProxyMiddleware(['/browser-sync/**'], {
+                    createProxyMiddleware({
+                        pathFilter: ['/browser-sync/**'],
                         target: `http://127.0.0.1:${browserSyncPort}`,
                         // ws: true, // can't have two web-socket connections proxying to different locations
                     }),
@@ -455,7 +458,8 @@ export abstract class RunCommandBase extends CommandBase {
 
             // browser-sync proxy
             app.use(
-                createProxyMiddleware(['/browser-sync/**'], {
+                createProxyMiddleware({
+                    pathFilter: ['/browser-sync/**'],
                     target: `http://127.0.0.1:${browserSyncPort}`,
                     // ws: true, // can't have two web-socket connections proxying to different locations
                 }),
@@ -496,7 +500,8 @@ export abstract class RunCommandBase extends CommandBase {
             // browser-sync proxy
             pathRewrite[`^/adapter/${this.adapterName}/`] = '/';
             app.use(
-                createProxyMiddleware([adminPattern, '/browser-sync/**'], {
+                createProxyMiddleware({
+                    pathFilter: [adminPattern, '/browser-sync/**'],
                     target: `http://127.0.0.1:${browserSyncPort}`,
                     //ws: true, // can't have two web-socket connections proxying to different locations
                     pathRewrite,
@@ -505,7 +510,8 @@ export abstract class RunCommandBase extends CommandBase {
 
             // admin proxy
             app.use(
-                createProxyMiddleware([`!${adminPattern}`, '!/browser-sync/**'], {
+                createProxyMiddleware({
+                    pathFilter: [`!${adminPattern}`, '!/browser-sync/**'],
                     target: `http://127.0.0.1:${this.getPort(HIDDEN_ADMIN_PORT_OFFSET)}`,
                     ws: true,
                 }),
@@ -519,7 +525,8 @@ export abstract class RunCommandBase extends CommandBase {
 
             // admin proxy for everything else
             app.use(
-                createProxyMiddleware([`!${adminPattern}`], {
+                createProxyMiddleware({
+                    pathFilter: [`!${adminPattern}`],
                     target: `http://127.0.0.1:${this.getPort(HIDDEN_ADMIN_PORT_OFFSET)}`,
                     ws: true,
                 }),
