@@ -21,6 +21,7 @@
         "test:js": "mocha test/js-adapters.test.mjs --exit",
         "test:ts": "mocha test/ts-adapters.test.mjs --exit",
         "test:pure-ts": "mocha test/pure-ts-adapters.test.mjs --exit",
+        "test:unit": "mocha test/controller-setup.test.mjs --exit",
         "prebuild": "rimraf ./dist",
         "build": "tsc -p tsconfig.build.json",
         "watch": "tsc -p tsconfig.build.json --watch",

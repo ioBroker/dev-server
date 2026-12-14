@@ -7,6 +7,7 @@
 
 ## **WORK IN PROGRESS**
 
+- Initialize js-controller with "setup first" during `setup` and `update`: js-controller 8 no longer does this in its install script, so `setup` failed with 'Cannot find view "system"'
 - (@Apollon77/@copilot) **BREAKING:** Require Node.js >=20.19.0 <22.0.0 || >=22.13.0 (was >=16.0.0)
 - (oweitman/Apollon77) Update chokidar and express
 - (@Apollon77/@copilot) Switch from ts-node to @alcalzone/esbuild-register for TypeScript support to fix conflicts with Node.js experimental TypeScript features
