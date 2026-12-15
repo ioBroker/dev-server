@@ -14,13 +14,15 @@ export class Setup extends CommandBase {
     backupFile;
     force;
     useSymlinks;
-    constructor(owner, adminPort, dependencies, backupFile, force, useSymlinks) {
+    listen;
+    constructor(owner, adminPort, dependencies, backupFile, force, useSymlinks, listen) {
         super(owner);
         this.adminPort = adminPort;
         this.dependencies = dependencies;
         this.backupFile = backupFile;
         this.force = force;
         this.useSymlinks = useSymlinks;
+        this.listen = listen;
     }
     async doRun() {
         if (this.force) {
@@ -34,6 +36,7 @@ export class Setup extends CommandBase {
         }
         this.owner.config = {
             adminPort: this.adminPort,
+            ...(this.listen ? { listen: this.listen } : {}),
             useSymlinks: this.useSymlinks,
         };
         await this.buildLocalAdapter();
