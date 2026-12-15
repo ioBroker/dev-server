@@ -488,6 +488,8 @@ export class RunCommandBase extends CommandBase {
         const config = {
             server: { baseDir: adminPath, directory: true },
             port: port,
+            // only the proxy of the admin UI connects to it (also when the admin UI listens on another address)
+            listen: '127.0.0.1',
             open: false,
             ui: false,
             logLevel: 'info',

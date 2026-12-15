@@ -13,6 +13,7 @@
 - (GermanBluefox) `watch` keeps the instance of the adapter disabled: once it was enabled (e.g. with the start button in admin), js-controller started the adapter a second time, in every following `watch` run as well (#613)
 - (GermanBluefox) `watch` restarts the adapter again when its configuration is changed in admin: current admin versions send the change only to clients that subscribed to it
 - (GermanBluefox) Add `--listen <address>` to `setup`, `run`, `watch` and `debug`: since 0.9 the admin UI was only available on 127.0.0.1, now it can be opened from other computers again, e.g. with `--listen 0.0.0.0` when dev-server runs in a VM or container (#624)
+- (GermanBluefox) The internal port of browser-sync listens on 127.0.0.1 only, as the README says for all ports: it was reachable from the network and listed the files of the `admin` directory
 
 ## 0.9.1 (2026-12-14)
 
