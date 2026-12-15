@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { Socket } from 'node:net';
+import { type NetworkInterfaceInfo, networkInterfaces } from 'node:os';
 import { promisify } from 'node:util';
 import psTree from 'ps-tree';
 
@@ -20,6 +21,46 @@ export async function readJson<T = any>(filePath: string): Promise<T> {
 export async function writeJson(filePath: string, data: any): Promise<void> {
     const content = JSON.stringify(data, null, 2);
     await writeFile(filePath, content, 'utf-8');
+}
+
+/** The address on which the admin UI of dev-server listens if no other one is configured: only this computer */
+export const DEFAULT_LISTEN_ADDRESS = '127.0.0.1';
+
+/**
+ * Whether a server listening on the given address can only be reached from this computer
+ *
+ * @param address The listen address
+ */
+export function isLoopbackAddress(address: string): boolean {
+    return address === 'localhost' || address === '::1' || address.startsWith('127.');
+}
+
+/**
+ * The URLs under which a server listening on the given address can be opened in the browser
+ *
+ * @param address The listen address, e.g. 127.0.0.1, 0.0.0.0 or :: for all network interfaces, or the address of one
+ * @param port The port of the server
+ * @param interfaces The network interfaces of this computer
+ * @returns For all network interfaces the local URL first, then one for each IPv4 address of the network
+ */
+export function getServerUrls(
+    address: string,
+    port: number,
+    interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces(),
+): string[] {
+    const url = (host: string): string => `http://${host.includes(':') ? `[${host}]` : host}:${port}/`;
+    if (address !== '0.0.0.0' && address !== '::') {
+        return [url(address)];
+    }
+    const urls = [url(DEFAULT_LISTEN_ADDRESS)];
+    for (const infos of Object.values(interfaces)) {
+        for (const info of infos ?? []) {
+            if (!info.internal && info.family === 'IPv4') {
+                urls.push(url(info.address));
+            }
+        }
+    }
+    return urls;
 }
 
 export function delay(ms: number): Promise<void> {

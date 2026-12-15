@@ -18,8 +18,9 @@ export class SetupRemote extends Setup {
         dependencies: DependencyVersions,
         backupFile: string | undefined,
         force: boolean,
+        listen?: string,
     ) {
-        super(owner, adminPort, dependencies, backupFile, force, false);
+        super(owner, adminPort, dependencies, backupFile, force, false, listen);
     }
 
     protected override async setupDevServer(): Promise<void> {

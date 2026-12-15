@@ -16,7 +16,7 @@ import { Setup } from './commands/Setup.js';
 import { SetupRemote } from './commands/SetupRemote.js';
 import { Update } from './commands/Update.js';
 import { Upload } from './commands/Upload.js';
-import { readJson } from './commands/utils.js';
+import { DEFAULT_LISTEN_ADDRESS, getServerUrls, readJson } from './commands/utils.js';
 import { Watch } from './commands/Watch.js';
 import { WatchRemote } from './commands/WatchRemote.js';
 import { Logger } from './logger.js';
@@ -26,6 +26,9 @@ const CORE_MODULE = 'iobroker.js-controller';
 
 const DEFAULT_ADMIN_PORT = 8081;
 const DEFAULT_PROFILE_NAME = 'default';
+
+const LISTEN_DESCRIPTION =
+    'Address on which the admin UI of dev-server is available, e.g. 0.0.0.0 for all network interfaces (default: 127.0.0.1, only this computer)';
 
 export interface RemoteConfig {
     id: string;
@@ -37,6 +40,8 @@ export interface RemoteConfig {
 
 export interface DevServerConfig {
     adminPort: number;
+    /** Address on which the admin UI of dev-server listens (default: 127.0.0.1) */
+    listen?: string;
     useSymlinks: boolean;
     remote?: RemoteConfig;
 }
@@ -98,6 +103,10 @@ export class DevServer {
                         description:
                             'Use symlinks instead of packing and installing the current adapter for a smoother dev experience. Requires JS-Controller 5+.',
                     },
+                    listen: {
+                        type: 'string',
+                        description: `${LISTEN_DESCRIPTION}; stored in the profile`,
+                    },
                 },
                 async args =>
                     await this.setup(
@@ -107,6 +116,7 @@ export class DevServer {
                         !!args.remote,
                         !!args.force,
                         args.symlinks,
+                        args.listen,
                     ),
             )
             .command(
@@ -124,8 +134,12 @@ export class DevServer {
                         alias: 'b',
                         description: 'Do not use BrowserSync for hot-reload (serve static files instead)',
                     },
+                    listen: {
+                        type: 'string',
+                        description: `${LISTEN_DESCRIPTION}; overrides the address of the profile`,
+                    },
                 },
-                async args => await this.run(!args.noBrowserSync),
+                async args => await this.run(!args.noBrowserSync, args.listen),
             )
             .command(
                 ['watch [profile]', 'w'],
@@ -152,8 +166,19 @@ export class DevServer {
                         alias: 'b',
                         description: 'Do not use BrowserSync for hot-reload (serve static files instead)',
                     },
+                    listen: {
+                        type: 'string',
+                        description: `${LISTEN_DESCRIPTION}; overrides the address of the profile`,
+                    },
                 },
-                async args => await this.watch(!args.noStart, !!args.noInstall, args.doNotWatch, !args.noBrowserSync),
+                async args =>
+                    await this.watch(
+                        !args.noStart,
+                        !!args.noInstall,
+                        args.doNotWatch,
+                        !args.noBrowserSync,
+                        args.listen,
+                    ),
             )
             .command(
                 ['debug [profile]', 'd'],
@@ -169,8 +194,12 @@ export class DevServer {
                         alias: 'x',
                         description: 'Do not build and install the adapter before starting.',
                     },
+                    listen: {
+                        type: 'string',
+                        description: `${LISTEN_DESCRIPTION}; overrides the address of the profile`,
+                    },
                 },
-                async args => await this.debug(!!args.wait, !!args.noInstall),
+                async args => await this.debug(!!args.wait, !!args.noInstall, args.listen),
             )
             .command(
                 ['upload [profile]', 'ul'],
@@ -352,12 +381,13 @@ export class DevServer {
         remote: boolean,
         force: boolean,
         useSymlinks: boolean,
+        listen: string | undefined,
     ): Promise<void> {
         let setup: Setup;
         if (remote) {
-            setup = new SetupRemote(this, adminPort, dependencies, backupFile, force);
+            setup = new SetupRemote(this, adminPort, dependencies, backupFile, force, listen);
         } else {
-            setup = new Setup(this, adminPort, dependencies, backupFile, force, useSymlinks);
+            setup = new Setup(this, adminPort, dependencies, backupFile, force, useSymlinks, listen);
         }
         await setup.run();
     }
@@ -369,8 +399,9 @@ export class DevServer {
         await update.run();
     }
 
-    async run(useBrowserSync = true): Promise<void> {
+    async run(useBrowserSync = true, listen?: string): Promise<void> {
         this.checkSetup();
+        this.overrideListenAddress(listen);
 
         const run = new Run(this, useBrowserSync);
         await run.run();
@@ -381,6 +412,7 @@ export class DevServer {
         noInstall: boolean,
         doNotWatch: string | string[] | undefined,
         useBrowserSync = true,
+        listen?: string,
     ): Promise<void> {
         let doNotWatchArr: string[] = [];
         if (typeof doNotWatch === 'string') {
@@ -390,6 +422,7 @@ export class DevServer {
         }
 
         this.checkSetup();
+        this.overrideListenAddress(listen);
 
         let watch: Watch;
         if (this.config?.remote) {
@@ -400,8 +433,9 @@ export class DevServer {
         await watch.run();
     }
 
-    async debug(wait: boolean, noInstall: boolean): Promise<void> {
+    async debug(wait: boolean, noInstall: boolean, listen?: string): Promise<void> {
         this.checkSetup();
+        this.overrideListenAddress(listen);
 
         const debug = new Debug(this, wait, noInstall);
         await debug.run();
@@ -429,7 +463,7 @@ export class DevServer {
             const dependencies = pkg.dependencies;
             return [
                 name,
-                `http://127.0.0.1:${infos.adminPort}`,
+                getServerUrls(infos.listen || DEFAULT_LISTEN_ADDRESS, infos.adminPort)[0],
                 infos.remote ? `${infos.remote.user}@${infos.remote.host}:${infos.remote.port}` : '(local)',
                 dependencies['iobroker.js-controller'],
                 dependencies['iobroker.admin'],
@@ -466,6 +500,17 @@ export class DevServer {
             (old, [e, pkg]) => ({ ...old, [e]: pkg }),
             {},
         );
+    }
+
+    /**
+     * Use another listen address for the admin UI for this start only, the profile keeps its own
+     *
+     * @param listen The address from the command line, if any
+     */
+    private overrideListenAddress(listen: string | undefined): void {
+        if (listen && this.config) {
+            this.config = { ...this.config, listen };
+        }
     }
 
     private checkSetup(): void {

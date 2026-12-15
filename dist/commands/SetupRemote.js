@@ -9,8 +9,8 @@ import { RemoteConnection } from './RemoteConnection.js';
 import { Setup } from './Setup.js';
 export class SetupRemote extends Setup {
     remoteConnection;
-    constructor(owner, adminPort, dependencies, backupFile, force) {
-        super(owner, adminPort, dependencies, backupFile, force, false);
+    constructor(owner, adminPort, dependencies, backupFile, force, listen) {
+        super(owner, adminPort, dependencies, backupFile, force, false, listen);
     }
     async setupDevServer() {
         const { dependencies } = await this.owner.readMyPackageJson();

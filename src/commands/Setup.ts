@@ -25,6 +25,7 @@ export class Setup extends CommandBase {
         private readonly backupFile: string | undefined,
         private readonly force: boolean,
         private readonly useSymlinks: boolean,
+        private readonly listen?: string,
     ) {
         super(owner);
     }
@@ -43,6 +44,7 @@ export class Setup extends CommandBase {
 
         this.owner.config = {
             adminPort: this.adminPort,
+            ...(this.listen ? { listen: this.listen } : {}),
             useSymlinks: this.useSymlinks,
         };
 

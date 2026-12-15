@@ -14,7 +14,7 @@ import WebSocket from 'ws';
 import { injectCode } from '../jsonConfig.js';
 import { CommandBase, HIDDEN_ADMIN_PORT_OFFSET, HIDDEN_BROWSER_SYNC_PORT_OFFSET, IOBROKER_CONTROLLER, OBJECTS_DB_PORT_OFFSET, STATES_DB_PORT_OFFSET, } from './CommandBase.js';
 import { RemoteConnection } from './RemoteConnection.js';
-import { checkPort, delay, readJson } from './utils.js';
+import { checkPort, DEFAULT_LISTEN_ADDRESS, delay, getServerUrls, isLoopbackAddress, readJson } from './utils.js';
 const CONTROLLER_DEBUGGER_PORT = 9228;
 export const ADAPTER_DEBUGGER_PORT = 9229;
 /**
@@ -146,8 +146,9 @@ export class RunCommandBase extends CommandBase {
             }
         }
         // start express
-        this.log.notice(`Starting web server on port ${this.config.adminPort}`);
-        const server = app.listen(this.config.adminPort, '127.0.0.1');
+        const listen = this.config.listen || DEFAULT_LISTEN_ADDRESS;
+        this.log.notice(`Starting web server on ${listen}, port ${this.config.adminPort}`);
+        const server = app.listen(this.config.adminPort, listen);
         let exiting = false;
         process.on('SIGINT', () => {
             this.log.notice('dev-server is exiting...');
@@ -219,7 +220,11 @@ export class RunCommandBase extends CommandBase {
             };
             connectWebSocketClient();
         }
-        this.log.box(`Admin is now reachable under http://127.0.0.1:${this.config.adminPort}/`);
+        if (!isLoopbackAddress(listen)) {
+            this.log.warn(`The admin UI of dev-server listens on ${listen}, so it can be reached from the network without authentication: use this only in a trusted network`);
+        }
+        const urls = getServerUrls(listen, this.config.adminPort);
+        this.log.box(`Admin is now reachable under ${urls.length > 1 ? `\n${urls.join('\n')}` : urls[0]}`);
     }
     /**
      * Detect adapter UI capabilities by reading io-package.json adminUI configuration
@@ -483,6 +488,8 @@ export class RunCommandBase extends CommandBase {
         const config = {
             server: { baseDir: adminPath, directory: true },
             port: port,
+            // only the proxy of the admin UI connects to it (also when the admin UI listens on another address)
+            listen: '127.0.0.1',
             open: false,
             ui: false,
             logLevel: 'info',

@@ -43,7 +43,7 @@ npm run dev-server watch
 - Debug adapter during start-up
 - Multiple "profiles" allow for different datasets
 - Multiple instances of dev-server can run in parallel (using different ports)
-- All ports are only available locally (127.0.0.1)
+- All ports are only available locally (127.0.0.1); the admin UI can be made available in the network with `--listen`
 - Easy integration in your preferred IDE
 
 ### Debugging ioBroker.js-controller
@@ -222,6 +222,11 @@ The following options are available:
 
 `--symlinks` Use symlinks instead of packing and installing the current adapter for a smoother dev experience. Requires JS-Controller 5+.
 
+`--listen <address>` Address on which the admin UI of dev-server is available (default: 127.0.0.1, only this computer). Use `0.0.0.0` (or `::`) to open it from other computers too, e.g. when dev-server runs in a VM, a container or on another machine. The address is stored in the profile; `run`, `watch` and `debug` accept `--listen` as well to override it for one start. Without the option, you can also add `"listen": "0.0.0.0"` to the `"dev-server"` section of `.dev-server/<profile>/package.json`.
+
+> [!WARNING]
+> The admin UI of dev-server has no authentication. Only make it available in a network you trust. All other ports (ioBroker.admin itself, the databases, the debugger) stay local: to debug from another computer, forward the debugger port with SSH (e.g. `ssh -L 9229:127.0.0.1:9229 user@host`).
+
 ### `dev-server run`
 
 Run dev-server, the adapter will not run, but you may test the Admin UI with hot-reload.
@@ -231,6 +236,8 @@ If you start the adapter from Admin, be aware that it will use the code uploaded
 The following options are available:
 
 `--no-browser-sync` Do not use BrowserSync for hot-reload (serve static files instead). This can help avoid compatibility issues or random failures with BrowserSync.
+
+`--listen <address>` Address on which the admin UI of dev-server is available for this start, e.g. `0.0.0.0` for all network interfaces. Overrides the address of the profile (see `dev-server setup`).
 
 ### `dev-server watch`
 
@@ -255,6 +262,8 @@ The following options are available:
 
 `--no-browser-sync` Do not use BrowserSync for hot-reload (serve static files instead). This can help avoid compatibility issues or random failures with BrowserSync.
 
+`--listen <address>` Address on which the admin UI of dev-server is available for this start, e.g. `0.0.0.0` for all network interfaces. Overrides the address of the profile (see `dev-server setup`).
+
 ### `dev-server debug`
 
 Run dev-server and start the adapter from ioBroker in "debug" mode.
@@ -266,6 +275,8 @@ The following options are available:
 `--wait` Start the adapter only once the debugger is attached. This works the same way as calling `iobroker debug <adapter-name>.0 --wait` which in itself is similar to `node --inspect-brk ...`
 
 `--noInstall` Do not build and install the adapter before starting dev-server.
+
+`--listen <address>` Address on which the admin UI of dev-server is available for this start, e.g. `0.0.0.0` for all network interfaces. Overrides the address of the profile (see `dev-server setup`).
 
 ### `dev-server update`
 

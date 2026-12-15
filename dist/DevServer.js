@@ -15,7 +15,7 @@ import { Setup } from './commands/Setup.js';
 import { SetupRemote } from './commands/SetupRemote.js';
 import { Update } from './commands/Update.js';
 import { Upload } from './commands/Upload.js';
-import { readJson } from './commands/utils.js';
+import { DEFAULT_LISTEN_ADDRESS, getServerUrls, readJson } from './commands/utils.js';
 import { Watch } from './commands/Watch.js';
 import { WatchRemote } from './commands/WatchRemote.js';
 import { Logger } from './logger.js';
@@ -23,6 +23,7 @@ const DEFAULT_TEMP_DIR_NAME = '.dev-server';
 const CORE_MODULE = 'iobroker.js-controller';
 const DEFAULT_ADMIN_PORT = 8081;
 const DEFAULT_PROFILE_NAME = 'default';
+const LISTEN_DESCRIPTION = 'Address on which the admin UI of dev-server is available, e.g. 0.0.0.0 for all network interfaces (default: 127.0.0.1, only this computer)';
 export class DevServer {
     log;
     rootPath;
@@ -70,7 +71,11 @@ export class DevServer {
                 default: false,
                 description: 'Use symlinks instead of packing and installing the current adapter for a smoother dev experience. Requires JS-Controller 5+.',
             },
-        }, async (args) => await this.setup(args.adminPort, { ['iobroker.js-controller']: args.jsController, ['iobroker.admin']: args.admin }, args.backupFile, !!args.remote, !!args.force, args.symlinks))
+            listen: {
+                type: 'string',
+                description: `${LISTEN_DESCRIPTION}; stored in the profile`,
+            },
+        }, async (args) => await this.setup(args.adminPort, { ['iobroker.js-controller']: args.jsController, ['iobroker.admin']: args.admin }, args.backupFile, !!args.remote, !!args.force, args.symlinks, args.listen))
             .command(['update [profile]', 'ud'], 'Update ioBroker and its dependencies to the latest versions', {}, async () => await this.update())
             .command(['run [profile]', 'r'], 'Run ioBroker dev-server, the adapter will not run, but you may test the Admin UI with hot-reload', {
             noBrowserSync: {
@@ -78,7 +83,11 @@ export class DevServer {
                 alias: 'b',
                 description: 'Do not use BrowserSync for hot-reload (serve static files instead)',
             },
-        }, async (args) => await this.run(!args.noBrowserSync))
+            listen: {
+                type: 'string',
+                description: `${LISTEN_DESCRIPTION}; overrides the address of the profile`,
+            },
+        }, async (args) => await this.run(!args.noBrowserSync, args.listen))
             .command(['watch [profile]', 'w'], 'Run ioBroker dev-server and start the adapter in "watch" mode. The adapter will automatically restart when its source code changes. You may attach a debugger to the running adapter.', {
             noStart: {
                 type: 'boolean',
@@ -100,7 +109,11 @@ export class DevServer {
                 alias: 'b',
                 description: 'Do not use BrowserSync for hot-reload (serve static files instead)',
             },
-        }, async (args) => await this.watch(!args.noStart, !!args.noInstall, args.doNotWatch, !args.noBrowserSync))
+            listen: {
+                type: 'string',
+                description: `${LISTEN_DESCRIPTION}; overrides the address of the profile`,
+            },
+        }, async (args) => await this.watch(!args.noStart, !!args.noInstall, args.doNotWatch, !args.noBrowserSync, args.listen))
             .command(['debug [profile]', 'd'], 'Run ioBroker dev-server and start the adapter from ioBroker in "debug" mode. You may attach a debugger to the running adapter.', {
             wait: {
                 type: 'boolean',
@@ -112,7 +125,11 @@ export class DevServer {
                 alias: 'x',
                 description: 'Do not build and install the adapter before starting.',
             },
-        }, async (args) => await this.debug(!!args.wait, !!args.noInstall))
+            listen: {
+                type: 'string',
+                description: `${LISTEN_DESCRIPTION}; overrides the address of the profile`,
+            },
+        }, async (args) => await this.debug(!!args.wait, !!args.noInstall, args.listen))
             .command(['upload [profile]', 'ul'], 'Upload the current version of your adapter to the ioBroker dev-server. This is only required if you changed something relevant in your io-package.json', {}, async () => await this.upload())
             .command(['backup <filename> [profile]', 'b'], 'Create an ioBroker backup to the given file.', {}, async (args) => await this.backup(args.filename))
             .command(['profile', 'p'], 'List all dev-server profiles that exist in the current directory.', {}, async () => await this.profile())
@@ -253,13 +270,13 @@ export class DevServer {
         }
     }
     ////////////////// Command Handlers //////////////////
-    async setup(adminPort, dependencies, backupFile, remote, force, useSymlinks) {
+    async setup(adminPort, dependencies, backupFile, remote, force, useSymlinks, listen) {
         let setup;
         if (remote) {
-            setup = new SetupRemote(this, adminPort, dependencies, backupFile, force);
+            setup = new SetupRemote(this, adminPort, dependencies, backupFile, force, listen);
         }
         else {
-            setup = new Setup(this, adminPort, dependencies, backupFile, force, useSymlinks);
+            setup = new Setup(this, adminPort, dependencies, backupFile, force, useSymlinks, listen);
         }
         await setup.run();
     }
@@ -268,12 +285,13 @@ export class DevServer {
         const update = new Update(this);
         await update.run();
     }
-    async run(useBrowserSync = true) {
+    async run(useBrowserSync = true, listen) {
         this.checkSetup();
+        this.overrideListenAddress(listen);
         const run = new Run(this, useBrowserSync);
         await run.run();
     }
-    async watch(startAdapter, noInstall, doNotWatch, useBrowserSync = true) {
+    async watch(startAdapter, noInstall, doNotWatch, useBrowserSync = true, listen) {
         let doNotWatchArr = [];
         if (typeof doNotWatch === 'string') {
             doNotWatchArr.push(doNotWatch);
@@ -282,6 +300,7 @@ export class DevServer {
             doNotWatchArr = doNotWatch;
         }
         this.checkSetup();
+        this.overrideListenAddress(listen);
         let watch;
         if (this.config?.remote) {
             watch = new WatchRemote(this, startAdapter, noInstall, doNotWatchArr, useBrowserSync);
@@ -291,8 +310,9 @@ export class DevServer {
         }
         await watch.run();
     }
-    async debug(wait, noInstall) {
+    async debug(wait, noInstall, listen) {
         this.checkSetup();
+        this.overrideListenAddress(listen);
         const debug = new Debug(this, wait, noInstall);
         await debug.run();
     }
@@ -314,7 +334,7 @@ export class DevServer {
             const dependencies = pkg.dependencies;
             return [
                 name,
-                `http://127.0.0.1:${infos.adminPort}`,
+                getServerUrls(infos.listen || DEFAULT_LISTEN_ADDRESS, infos.adminPort)[0],
                 infos.remote ? `${infos.remote.user}@${infos.remote.host}:${infos.remote.port}` : '(local)',
                 dependencies['iobroker.js-controller'],
                 dependencies['iobroker.admin'],
@@ -344,6 +364,16 @@ export class DevServer {
             }
         }, {}));
         return pkgs.filter(p => !!p).reduce((old, [e, pkg]) => ({ ...old, [e]: pkg }), {});
+    }
+    /**
+     * Use another listen address for the admin UI for this start only, the profile keeps its own
+     *
+     * @param listen The address from the command line, if any
+     */
+    overrideListenAddress(listen) {
+        if (listen && this.config) {
+            this.config = { ...this.config, listen };
+        }
     }
     checkSetup() {
         if (!this.isSetUp()) {
