@@ -4,7 +4,7 @@
     Placeholder for the next version (at the beginning of the line):
     ## **WORK IN PROGRESS**
  -->
-## **WORK IN PROGRESS**
+## 0.9.2 (2026-12-15)
 
 - (GermanBluefox) Update http-proxy-middleware to 4 (uses `createProxyMiddleware` with `pathFilter` instead of the removed legacy API), source-map to 0.8 and `@iobroker/eslint-config` to 2.3.4
 - (GermanBluefox) Require Node.js >=22.15.0 (was >=22.13.0), as http-proxy-middleware 4 does
