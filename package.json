@@ -60,7 +60,7 @@
     "typescript": "~5.9.3"
   },
   "dependencies": {
-    "@iobroker/testing": "^6.3.5",
+    "@iobroker/testing": "^6.3.6",
     "acorn": "^8.19.2",
     "axios": "^1.22.0",
     "boxen": "^9.0.0",
