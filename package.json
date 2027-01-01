@@ -67,7 +67,7 @@
     "browser-sync": "^3.0.4",
     "bs-html-injector": "^3.0.3",
     "chalk": "^6.0.1",
-    "chokidar": "^5.0.0",
+    "chokidar": "^6.0.1",
     "enquirer": "^2.4.1",
     "express": "^5.2.1",
     "fast-glob": "^3.3.3",
